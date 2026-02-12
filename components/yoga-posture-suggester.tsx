@@ -1,396 +1,437 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useMemo, useState } from "react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Sparkles, RefreshCw, Loader2 } from "lucide-react"
-import { supabase } from "@/lib/supabase"
+import { Input } from "@/components/ui/input"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { BookOpen, Brain, CheckCircle2, ClipboardList, FolderOpen, MessageCircle, Search, Sparkles, Users } from "lucide-react"
 
-interface YogaPose {
-  name: string
-  sanskritName: string
-  difficulty: "Beginner" | "Intermediate" | "Advanced"
-  benefits: string[]
-  instructions: string[]
-  duration: string
-  imageQuery: string
+interface StudyOutput {
+  id: string
+  title: string
+  type: "summary" | "exercise-answers" | "custom-exercise"
+  updatedAt: string
+  preview: string
 }
 
-const yogaPoses: YogaPose[] = [
+interface Chapter {
+  id: string
+  name: string
+  pages: number
+  uploads: number
+  outputs: StudyOutput[]
+}
+
+interface Book {
+  id: string
+  title: string
+  subject: string
+  chapters: Chapter[]
+}
+
+interface StudentWorkspace {
+  id: string
+  name: string
+  grade: string
+  lastActive: string
+  pendingTasks: number
+  books: Book[]
+}
+
+const demoStudents: StudentWorkspace[] = [
   {
-    name: "Mountain Pose",
-    sanskritName: "Tadasana",
-    difficulty: "Beginner",
-    benefits: ["Improves posture", "Strengthens thighs and ankles", "Increases awareness"],
-    instructions: [
-      "Stand with feet together, arms at your sides",
-      "Ground through all four corners of your feet",
-      "Engage your thighs and lift your kneecaps",
-      "Draw your shoulders back and down",
-      "Breathe deeply and hold",
+    id: "st-01",
+    name: "Anaya Sharma",
+    grade: "Class 9",
+    lastActive: "Today, 7:45 PM",
+    pendingTasks: 2,
+    books: [
+      {
+        id: "book-sci-9",
+        title: "NCERT Science",
+        subject: "Science",
+        chapters: [
+          {
+            id: "ch-motion",
+            name: "Motion",
+            pages: 18,
+            uploads: 21,
+            outputs: [
+              {
+                id: "out-sci-motion-summary",
+                title: "Quick Revision Notes",
+                type: "summary",
+                updatedAt: "2h ago",
+                preview: "Distance vs displacement, speed types, equations of motion, and numericals grouped by formula type.",
+              },
+              {
+                id: "out-sci-motion-exercises",
+                title: "Exercise Answers (Back of Chapter)",
+                type: "exercise-answers",
+                updatedAt: "1h ago",
+                preview: "All solved with step-wise reasoning, units highlighted, and common mistakes marked in each long answer.",
+              },
+            ],
+          },
+          {
+            id: "ch-force",
+            name: "Force and Laws of Motion",
+            pages: 16,
+            uploads: 17,
+            outputs: [
+              {
+                id: "out-sci-force-custom",
+                title: "Custom Practice Set - Medium",
+                type: "custom-exercise",
+                updatedAt: "Yesterday",
+                preview: "12 application-based problems with answers and hints grouped by Newton's laws.",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "book-math-9",
+        title: "RD Sharma Mathematics",
+        subject: "Mathematics",
+        chapters: [
+          {
+            id: "ch-polynomials",
+            name: "Polynomials",
+            pages: 24,
+            uploads: 26,
+            outputs: [
+              {
+                id: "out-math-poly-summary",
+                title: "Formula + Concept Cheat Sheet",
+                type: "summary",
+                updatedAt: "Today",
+                preview: "Remainder theorem, factor theorem, and zeroes linked to solved examples in one compact note.",
+              },
+            ],
+          },
+        ],
+      },
     ],
-    duration: "30-60 seconds",
-    imageQuery: "mountain pose yoga silhouette",
   },
   {
-    name: "Downward-Facing Dog",
-    sanskritName: "Adho Mukha Svanasana",
-    difficulty: "Beginner",
-    benefits: ["Stretches hamstrings and calves", "Strengthens arms and legs", "Energizes the body"],
-    instructions: [
-      "Start on hands and knees",
-      "Tuck toes and lift hips up and back",
-      "Press hands firmly into the mat",
-      "Keep spine long and head between arms",
-      "Pedal feet to stretch calves",
+    id: "st-02",
+    name: "Vihaan Mehta",
+    grade: "Class 10",
+    lastActive: "Yesterday",
+    pendingTasks: 1,
+    books: [
+      {
+        id: "book-social-10",
+        title: "History India & Contemporary World",
+        subject: "Social Science",
+        chapters: [
+          {
+            id: "ch-nationalism",
+            name: "Nationalism in India",
+            pages: 22,
+            uploads: 23,
+            outputs: [
+              {
+                id: "out-hist-summary",
+                title: "Timeline-Based Summary",
+                type: "summary",
+                updatedAt: "3h ago",
+                preview: "Chronological events from 1915–1947 with cause-effect linkage for 5-mark answers.",
+              },
+              {
+                id: "out-hist-custom",
+                title: "Source-Based Practice Questions",
+                type: "custom-exercise",
+                updatedAt: "1h ago",
+                preview: "8 CBSE-style source questions curated from chapter themes with model answers.",
+              },
+            ],
+          },
+        ],
+      },
     ],
-    duration: "1-3 minutes",
-    imageQuery: "downward dog yoga pose",
   },
   {
-    name: "Warrior I",
-    sanskritName: "Virabhadrasana I",
-    difficulty: "Beginner",
-    benefits: ["Builds strength in legs", "Opens hips and chest", "Improves focus and balance"],
-    instructions: [
-      "Step one foot back about 3-4 feet",
-      "Turn back foot slightly outward",
-      "Bend front knee to 90 degrees",
-      "Raise arms overhead, palms facing",
-      "Square hips forward and gaze up",
+    id: "st-03",
+    name: "Ishita Verma",
+    grade: "Class 8",
+    lastActive: "2 days ago",
+    pendingTasks: 0,
+    books: [
+      {
+        id: "book-eng-8",
+        title: "Honeydew English",
+        subject: "English",
+        chapters: [
+          {
+            id: "ch-tsunami",
+            name: "The Tsunami",
+            pages: 9,
+            uploads: 10,
+            outputs: [
+              {
+                id: "out-eng-answers",
+                title: "Textbook Exercise Answers",
+                type: "exercise-answers",
+                updatedAt: "4 days ago",
+                preview: "All comprehension answers rewritten in student-friendly language with key points bolded.",
+              },
+            ],
+          },
+        ],
+      },
     ],
-    duration: "30-60 seconds each side",
-    imageQuery: "warrior one yoga pose",
-  },
-  {
-    name: "Tree Pose",
-    sanskritName: "Vrksasana",
-    difficulty: "Beginner",
-    benefits: ["Improves balance", "Strengthens legs and core", "Calms the mind"],
-    instructions: [
-      "Stand on one leg, engage your core",
-      "Place other foot on inner thigh or calf",
-      "Bring hands to prayer position at heart",
-      "Find a focal point to help balance",
-      "Breathe steadily and hold",
-    ],
-    duration: "30-60 seconds each side",
-    imageQuery: "tree pose yoga balance",
-  },
-  {
-    name: "Child's Pose",
-    sanskritName: "Balasana",
-    difficulty: "Beginner",
-    benefits: ["Relieves stress", "Stretches hips and thighs", "Calms the mind"],
-    instructions: [
-      "Kneel on the mat, big toes touching",
-      "Sit back on your heels",
-      "Fold forward, extending arms",
-      "Rest forehead on the mat",
-      "Breathe deeply and relax",
-    ],
-    duration: "1-5 minutes",
-    imageQuery: "childs pose yoga relaxation",
-  },
-  {
-    name: "Cobra Pose",
-    sanskritName: "Bhujangasana",
-    difficulty: "Beginner",
-    benefits: ["Strengthens spine", "Opens chest and lungs", "Reduces stress"],
-    instructions: [
-      "Lie face down, legs extended",
-      "Place hands under shoulders",
-      "Press into hands to lift chest",
-      "Keep elbows close to body",
-      "Draw shoulders back and breathe",
-    ],
-    duration: "15-30 seconds",
-    imageQuery: "cobra pose yoga backbend",
-  },
-  {
-    name: "Warrior II",
-    sanskritName: "Virabhadrasana II",
-    difficulty: "Intermediate",
-    benefits: ["Builds stamina and concentration", "Opens hips and chest", "Strengthens legs"],
-    instructions: [
-      "Step feet wide apart",
-      "Turn one foot out 90 degrees",
-      "Bend front knee over ankle",
-      "Extend arms parallel to floor",
-      "Gaze over front fingertips",
-    ],
-    duration: "30-60 seconds each side",
-    imageQuery: "warrior two yoga pose strength",
-  },
-  {
-    name: "Triangle Pose",
-    sanskritName: "Trikonasana",
-    difficulty: "Intermediate",
-    benefits: ["Stretches legs and spine", "Opens chest and shoulders", "Improves digestion"],
-    instructions: [
-      "Stand with feet wide apart",
-      "Turn one foot out 90 degrees",
-      "Extend arms parallel to floor",
-      "Reach forward and down to shin or floor",
-      "Stack shoulders and gaze up",
-    ],
-    duration: "30-60 seconds each side",
-    imageQuery: "triangle pose yoga stretch",
-  },
-  {
-    name: "Pigeon Pose",
-    sanskritName: "Eka Pada Rajakapotasana",
-    difficulty: "Intermediate",
-    benefits: ["Opens hips deeply", "Stretches hip flexors", "Releases tension"],
-    instructions: [
-      "From downward dog, bring one knee forward",
-      "Slide back leg straight behind you",
-      "Square hips to the front",
-      "Fold forward over front leg",
-      "Breathe into any tightness",
-    ],
-    duration: "1-3 minutes each side",
-    imageQuery: "pigeon pose yoga hip opener",
-  },
-  {
-    name: "Crow Pose",
-    sanskritName: "Bakasana",
-    difficulty: "Advanced",
-    benefits: ["Builds arm and core strength", "Improves balance", "Increases focus"],
-    instructions: [
-      "Squat with hands on mat, shoulder-width",
-      "Place knees on back of upper arms",
-      "Shift weight forward onto hands",
-      "Lift feet off the ground",
-      "Hold and breathe steadily",
-    ],
-    duration: "10-30 seconds",
-    imageQuery: "crow pose yoga arm balance",
-  },
-  {
-    name: "Headstand",
-    sanskritName: "Sirsasana",
-    difficulty: "Advanced",
-    benefits: ["Improves circulation", "Strengthens core and arms", "Calms the mind"],
-    instructions: [
-      "Kneel and interlace fingers on mat",
-      "Place crown of head on mat",
-      "Walk feet toward head",
-      "Engage core and lift legs up",
-      "Hold with steady breathing",
-    ],
-    duration: "30 seconds to 5 minutes",
-    imageQuery: "headstand yoga inversion",
-  },
-  {
-    name: "Wheel Pose",
-    sanskritName: "Urdhva Dhanurasana",
-    difficulty: "Advanced",
-    benefits: ["Opens chest and shoulders", "Strengthens arms and legs", "Energizes the body"],
-    instructions: [
-      "Lie on back, bend knees, feet hip-width",
-      "Place hands by ears, fingers toward shoulders",
-      "Press into hands and feet to lift",
-      "Straighten arms and lift hips high",
-      "Breathe deeply in the backbend",
-    ],
-    duration: "5-15 seconds",
-    imageQuery: "wheel pose yoga backbend",
   },
 ]
 
+const outputTypeMeta: Record<StudyOutput["type"], { label: string; icon: typeof Brain; badgeClass: string }> = {
+  summary: {
+    label: "Summary Notes",
+    icon: Brain,
+    badgeClass: "bg-blue-100 text-blue-700 border-blue-200",
+  },
+  "exercise-answers": {
+    label: "Exercise Answers",
+    icon: CheckCircle2,
+    badgeClass: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  },
+  "custom-exercise": {
+    label: "Custom Practice",
+    icon: ClipboardList,
+    badgeClass: "bg-violet-100 text-violet-700 border-violet-200",
+  },
+}
+
 export function YogaPostureSuggester() {
-  const [currentPose, setCurrentPose] = useState<YogaPose | null>(null)
-  const [isAnimating, setIsAnimating] = useState(false)
-  const [poses, setPoses] = useState<YogaPose[]>(yogaPoses)
-  const [isLoadingPoses, setIsLoadingPoses] = useState(true)
+  const [searchQuery, setSearchQuery] = useState("")
+  const [activeStudentId, setActiveStudentId] = useState(demoStudents[0]?.id ?? "")
 
-  // Fetch poses from Supabase on component mount
-  useEffect(() => {
-    const fetchPoses = async () => {
-      // If Supabase is not configured, use hardcoded data
-      if (!supabase) {
-        setPoses(yogaPoses)
-        setIsLoadingPoses(false)
-        return
-      }
+  const filteredStudents = useMemo(() => {
+    return demoStudents.filter((student) => {
+      const query = searchQuery.toLowerCase().trim()
+      if (!query) return true
 
-      try {
-        const { data, error } = await supabase
-          .from('yoga_poses')
-          .select('*')
-          .order('name')
+      return (
+        student.name.toLowerCase().includes(query) ||
+        student.grade.toLowerCase().includes(query) ||
+        student.books.some((book) =>
+          book.title.toLowerCase().includes(query) || book.chapters.some((chapter) => chapter.name.toLowerCase().includes(query)),
+        )
+      )
+    })
+  }, [searchQuery])
 
-        if (error) {
-          console.warn('Error fetching poses from Supabase, using hardcoded data:', error)
-          setPoses(yogaPoses)
-        } else if (data && data.length > 0) {
-          // Transform Supabase data to match our interface
-          const transformedPoses: YogaPose[] = data.map((pose) => ({
-            name: pose.name,
-            sanskritName: pose.sanskrit_name,
-            difficulty: pose.difficulty,
-            benefits: pose.benefits,
-            instructions: pose.instructions,
-            duration: pose.duration,
-            imageQuery: pose.image_query,
-          }))
-          setPoses(transformedPoses)
-        } else {
-          // No data in Supabase, use hardcoded data
-          setPoses(yogaPoses)
-        }
-      } catch (err) {
-        console.warn('Error connecting to Supabase, using hardcoded data:', err)
-        setPoses(yogaPoses)
-      } finally {
-        setIsLoadingPoses(false)
-      }
-    }
+  const activeStudent = filteredStudents.find((student) => student.id === activeStudentId) ?? filteredStudents[0]
 
-    fetchPoses()
+  const stats = useMemo(() => {
+    const studentCount = demoStudents.length
+    const chapterCount = demoStudents.flatMap((student) => student.books.flatMap((book) => book.chapters)).length
+    const uploadCount = demoStudents
+      .flatMap((student) => student.books.flatMap((book) => book.chapters.map((chapter) => chapter.uploads)))
+      .reduce((sum, uploads) => sum + uploads, 0)
+    const outputCount = demoStudents
+      .flatMap((student) => student.books.flatMap((book) => book.chapters.flatMap((chapter) => chapter.outputs)))
+      .length
+
+    return { studentCount, chapterCount, uploadCount, outputCount }
   }, [])
 
-  // Simple hash function to generate consistent image IDs
-  const getImageId = (text: string): number => {
-    let hash = 0
-    for (let i = 0; i < text.length; i++) {
-      const char = text.charCodeAt(i)
-      hash = ((hash << 5) - hash) + char
-      hash = hash & hash // Convert to 32bit integer
-    }
-    return Math.abs(hash)
-  }
-
-  const getRandomPose = () => {
-    setIsAnimating(true)
-    setTimeout(() => {
-      const randomIndex = Math.floor(Math.random() * poses.length)
-      setCurrentPose(poses[randomIndex])
-      setIsAnimating(false)
-    }, 300)
-  }
-
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case "Beginner":
-        return "bg-accent text-accent-foreground"
-      case "Intermediate":
-        return "bg-primary text-primary-foreground"
-      case "Advanced":
-        return "bg-muted text-muted-foreground"
-      default:
-        return "bg-secondary text-secondary-foreground"
-    }
-  }
-
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
-      <div className="w-full max-w-4xl space-y-8">
-        {/* Header */}
-        <div className="text-center space-y-4">
-          <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-balance">Yoga Posture Suggester</h1>
-          <p className="text-lg md:text-xl text-muted-foreground text-pretty max-w-2xl mx-auto">
-            Discover your next yoga pose. Each suggestion includes detailed instructions and benefits.
-          </p>
-        </div>
-
-        {/* Main Card */}
-        {!currentPose ? (
-          <Card className="p-8 md:p-12 text-center space-y-6">
-            <div className="w-20 h-20 mx-auto bg-secondary rounded-full flex items-center justify-center">
-              <Sparkles className="w-10 h-10 text-primary" />
+    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+        <header className="rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-500 to-violet-500 p-5 text-white shadow-lg md:p-6">
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2 text-indigo-100">
+              <Sparkles className="h-4 w-4" />
+              <span className="text-sm">Tutor Workspace Mobile</span>
             </div>
-            <div className="space-y-3">
-              <h2 className="text-2xl md:text-3xl font-semibold">Begin Your Practice</h2>
-              <p className="text-muted-foreground max-w-md mx-auto">
-                Click the button below to receive a random yoga posture suggestion
-              </p>
-            </div>
-            <Button size="lg" onClick={getRandomPose} className="mt-4">
-              <Sparkles className="w-5 h-5 mr-2" />
-              Suggest a Pose
-            </Button>
-          </Card>
-        ) : (
-          <div
-            className={`transition-all duration-300 ${isAnimating ? "opacity-0 scale-95" : "opacity-100 scale-100"}`}
-          >
-            <Card className="overflow-hidden">
-              {/* Image Section */}
-              <div className="relative h-64 md:h-80 bg-secondary flex items-center justify-center overflow-hidden">
-                <img
-                  src={`https://picsum.photos/seed/${getImageId(currentPose.name)}/800/400`}
-                  alt={currentPose.name}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    // Fallback to placeholder if image fails to load
-                    e.currentTarget.src = "/placeholder.jpg"
-                  }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-card/90 to-transparent" />
-                <div className="absolute bottom-6 left-6 right-6">
-                  <Badge className={`${getDifficultyColor(currentPose.difficulty)} mb-2`}>
-                    {currentPose.difficulty}
-                  </Badge>
-                  <h2 className="text-3xl md:text-4xl font-bold text-card-foreground">{currentPose.name}</h2>
-                  <p className="text-lg text-muted-foreground italic">{currentPose.sanskritName}</p>
-                </div>
-              </div>
-
-              {/* Content Section */}
-              <div className="p-6 md:p-8 space-y-6">
-                {/* Duration */}
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span className="font-semibold text-foreground">Duration:</span>
-                  <span>{currentPose.duration}</span>
-                </div>
-
-                {/* Benefits */}
-                <div className="space-y-3">
-                  <h3 className="text-xl font-semibold">Benefits</h3>
-                  <ul className="space-y-2">
-                    {currentPose.benefits.map((benefit, index) => (
-                      <li key={index} className="flex items-start gap-2 text-muted-foreground">
-                        <span className="text-primary mt-1">•</span>
-                        <span>{benefit}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Instructions */}
-                <div className="space-y-3">
-                  <h3 className="text-xl font-semibold">Instructions</h3>
-                  <ol className="space-y-3">
-                    {currentPose.instructions.map((instruction, index) => (
-                      <li key={index} className="flex items-start gap-3">
-                        <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
-                          {index + 1}
-                        </span>
-                        <span className="text-muted-foreground pt-0.5">{instruction}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-
-                {/* Action Button */}
-                <div className="pt-4">
-                  <Button onClick={getRandomPose} size="lg" className="w-full" disabled={isAnimating}>
-                    <RefreshCw className={`w-5 h-5 mr-2 ${isAnimating ? "animate-spin" : ""}`} />
-                    Suggest Another Pose
-                  </Button>
-                </div>
-              </div>
-            </Card>
+            <h1 className="text-2xl font-bold leading-tight md:text-3xl">Manage every student, chapter image, and AI output in one place</h1>
+            <p className="max-w-3xl text-sm text-indigo-100 md:text-base">
+              Built for your tuition workflow: upload chapter pages, generate chapter notes, solve end exercises, and store custom practice sets per student.
+            </p>
           </div>
-        )}
+        </header>
 
-        {/* Footer Note */}
-        <p className="text-center text-sm text-muted-foreground">
-          Always listen to your body and consult with a qualified instructor before trying new poses
-        </p>
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Card className="rounded-xl p-3">
+            <p className="text-xs text-muted-foreground">Students</p>
+            <p className="mt-1 text-xl font-semibold">{stats.studentCount}</p>
+          </Card>
+          <Card className="rounded-xl p-3">
+            <p className="text-xs text-muted-foreground">Chapters tracked</p>
+            <p className="mt-1 text-xl font-semibold">{stats.chapterCount}</p>
+          </Card>
+          <Card className="rounded-xl p-3">
+            <p className="text-xs text-muted-foreground">Page images</p>
+            <p className="mt-1 text-xl font-semibold">{stats.uploadCount}</p>
+          </Card>
+          <Card className="rounded-xl p-3">
+            <p className="text-xs text-muted-foreground">AI outputs saved</p>
+            <p className="mt-1 text-xl font-semibold">{stats.outputCount}</p>
+          </Card>
+        </section>
+
+        <Card className="rounded-2xl border-none p-4 shadow-sm md:p-5">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search student, class, chapter, or book"
+              className="pl-9"
+            />
+          </div>
+        </Card>
+
+        <div className="grid gap-4 md:grid-cols-[300px,1fr]">
+          <Card className="h-[70vh] rounded-2xl p-0">
+            <div className="border-b p-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Student Workspaces</h2>
+            </div>
+            <ScrollArea className="h-[calc(70vh-64px)]">
+              <div className="space-y-2 p-3">
+                {filteredStudents.length === 0 ? (
+                  <Card className="rounded-xl border-dashed p-4 text-sm text-muted-foreground">No student matched your search.</Card>
+                ) : (
+                  filteredStudents.map((student) => (
+                    <button
+                      key={student.id}
+                      onClick={() => setActiveStudentId(student.id)}
+                      className={`w-full rounded-xl border p-3 text-left transition ${
+                        activeStudent?.id === student.id
+                          ? "border-indigo-200 bg-indigo-50"
+                          : "border-border bg-white hover:border-indigo-100 hover:bg-indigo-50/50"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-medium">{student.name}</p>
+                        <Badge variant="outline">{student.grade}</Badge>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+                        <span>{student.lastActive}</span>
+                        <span>{student.pendingTasks} pending</span>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            </ScrollArea>
+          </Card>
+
+          <Card className="h-[70vh] rounded-2xl p-0">
+            {!activeStudent ? (
+              <div className="flex h-full items-center justify-center p-8 text-center text-muted-foreground">
+                Select a student to view books, chapters, uploads, and saved AI responses.
+              </div>
+            ) : (
+              <Tabs defaultValue="chapters" className="h-full">
+                <div className="border-b p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-xl font-semibold">{activeStudent.name}</h3>
+                      <p className="text-sm text-muted-foreground">{activeStudent.grade} • Last active {activeStudent.lastActive}</p>
+                    </div>
+                    <Button size="sm">+ New Chapter Upload</Button>
+                  </div>
+                  <TabsList className="mt-4 grid w-full grid-cols-3">
+                    <TabsTrigger value="chapters" className="gap-1">
+                      <BookOpen className="h-4 w-4" /> Chapters
+                    </TabsTrigger>
+                    <TabsTrigger value="outputs" className="gap-1">
+                      <FolderOpen className="h-4 w-4" /> Saved Outputs
+                    </TabsTrigger>
+                    <TabsTrigger value="chat" className="gap-1">
+                      <MessageCircle className="h-4 w-4" /> Prompt Queue
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+
+                <TabsContent value="chapters" className="m-0 h-[calc(70vh-144px)]">
+                  <ScrollArea className="h-full p-4">
+                    <div className="space-y-3">
+                      {activeStudent.books.map((book) => (
+                        <Card key={book.id} className="rounded-xl p-4">
+                          <div className="mb-3 flex items-center justify-between">
+                            <div>
+                              <p className="font-semibold">{book.title}</p>
+                              <p className="text-xs text-muted-foreground">{book.subject}</p>
+                            </div>
+                            <Badge variant="outline">{book.chapters.length} chapters</Badge>
+                          </div>
+                          <div className="space-y-2">
+                            {book.chapters.map((chapter) => (
+                              <div key={chapter.id} className="rounded-lg border bg-slate-50 p-3">
+                                <div className="flex items-center justify-between gap-3">
+                                  <div>
+                                    <p className="text-sm font-medium">{chapter.name}</p>
+                                    <p className="text-xs text-muted-foreground">{chapter.pages} pages in textbook</p>
+                                  </div>
+                                  <Badge>{chapter.uploads} images</Badge>
+                                </div>
+                                <div className="mt-2 flex gap-2 text-xs">
+                                  <Badge variant="outline">{chapter.outputs.length} outputs saved</Badge>
+                                  <Badge variant="outline">Ready for Q&A</Badge>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </Card>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="outputs" className="m-0 h-[calc(70vh-144px)]">
+                  <ScrollArea className="h-full p-4">
+                    <div className="space-y-3">
+                      {activeStudent.books.flatMap((book) => book.chapters.flatMap((chapter) => chapter.outputs)).map((output) => {
+                        const meta = outputTypeMeta[output.type]
+                        const Icon = meta.icon
+
+                        return (
+                          <Card key={output.id} className="rounded-xl p-4">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex gap-3">
+                                <div className="mt-0.5 rounded-lg bg-slate-100 p-2">
+                                  <Icon className="h-4 w-4" />
+                                </div>
+                                <div>
+                                  <p className="font-medium">{output.title}</p>
+                                  <p className="mt-1 text-sm text-muted-foreground">{output.preview}</p>
+                                  <p className="mt-2 text-xs text-muted-foreground">Updated {output.updatedAt}</p>
+                                </div>
+                              </div>
+                              <Badge className={meta.badgeClass}>{meta.label}</Badge>
+                            </div>
+                          </Card>
+                        )
+                      })}
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+
+                <TabsContent value="chat" className="m-0 h-[calc(70vh-144px)]">
+                  <div className="grid h-full place-items-center p-6">
+                    <Card className="max-w-lg rounded-xl border-dashed p-6 text-center">
+                      <Users className="mx-auto h-7 w-7 text-indigo-600" />
+                      <h4 className="mt-3 font-semibold">Prompt queue for WhatsApp + GPT workflow</h4>
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        Next step: connect WhatsApp chat import and an AI provider, then send one-click prompts for chapter summaries, exercise answers, and custom worksheets.
+                      </p>
+                      <Button className="mt-4" variant="outline">
+                        Configure Integrations
+                      </Button>
+                    </Card>
+                  </div>
+                </TabsContent>
+              </Tabs>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   )
